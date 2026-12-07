@@ -1,3 +1,5 @@
+
+using System;
 using static Program;
 
 namespace AdventureGame;
@@ -11,10 +13,10 @@ public class Player
 
 	public IReadOnlyList<Item> Inventory => _inventory.AsReadOnly();
 
-
 	public Player(Room startingRoom)
 	{
-		CurrentRoom = startingRoom ?? throw new ArgumentNullException(nameof(startingRoom));
+		CurrentRoom = startingRoom
+				?? throw new ArgumentNullException(nameof(startingRoom));
 	}
 
 	public bool TryTake(string itemName, out string message)
@@ -29,6 +31,7 @@ public class Player
 
 		CurrentRoom.RemoveItem(item);
 		_inventory.Add(item);
+
 		message = $"You take the {item.Name}.";
 		return true;
 	}
@@ -36,7 +39,10 @@ public class Player
 	public bool TryDrop(string itemName, out string message)
 	{
 		int matchIndex = _inventory.FindIndex(item =>
-			string.Equals(item.Name, itemName, StringComparison.OrdinalIgnoreCase));
+				string.Equals(
+						item.Name,
+						itemName,
+						StringComparison.OrdinalIgnoreCase));
 
 		if (matchIndex < 0)
 		{
@@ -45,17 +51,24 @@ public class Player
 		}
 
 		Item item = _inventory[matchIndex];
+
 		CurrentRoom.PlaceItem(item);
 		_inventory.RemoveAt(matchIndex);
+
 		message = $"You drop the {item.Name}.";
 		return true;
 	}
 
 	public bool TryMove(string direction, out string message)
 	{
-		if (direction != NORTH && direction != SOUTH && direction != EAST && direction != WEST)
+		if (direction != NORTH &&
+				direction != SOUTH &&
+				direction != EAST &&
+				direction != WEST)
 		{
-			message = $"Unknown direction {direction}. Choose {NORTH}, {SOUTH}, {EAST}, or {WEST}.";
+			message =
+					$"Unknown direction {direction}. Choose {NORTH}, {SOUTH}, {EAST}, or {WEST}.";
+
 			return false;
 		}
 
@@ -63,12 +76,32 @@ public class Player
 
 		if (destination is null)
 		{
-			message = $"There is no exit {direction} from {CurrentRoom.Name}.";
+			message =
+					$"There is no exit {direction} from {CurrentRoom.Name}.";
+
 			return false;
 		}
 
-		ReturnDirection = Room.GetReciprocalDirection(direction);
+		Door? door = CurrentRoom.GetDoor(direction);
+
+		if (door is not null && !door.IsOpen)
+		{
+			message = $"The {door.Name} is closed. You cannot pass.";
+			return false;
+		}
+
+		ReturnDirection = direction switch
+		{
+			NORTH => SOUTH,
+			SOUTH => NORTH,
+			EAST => WEST,
+			WEST => EAST,
+			_ => throw new InvalidOperationException(
+					"Unsupported movement direction.")
+		};
+
 		CurrentRoom = destination;
+
 		message = $"You move {direction} to {CurrentRoom.Name}.";
 		return true;
 	}
