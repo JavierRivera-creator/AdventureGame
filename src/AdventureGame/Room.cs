@@ -12,12 +12,14 @@ public class Room
 
 	private readonly List<Item> _items = new List<Item>();
 	private readonly List<Lever> _levers = new List<Lever>();
+	private readonly List<Goblin> _goblins = new List<Goblin>();
 
 	private readonly Dictionary<string, Door> _doors =
-			new Dictionary<string, Door>();
+									new Dictionary<string, Door>();
 
 	public IReadOnlyList<Item> Items => _items.AsReadOnly();
 	public IReadOnlyList<Lever> Levers => _levers.AsReadOnly();
+	public IReadOnlyList<Goblin> Goblins => _goblins.AsReadOnly();
 
 	public Room? North { get; private set; }
 	public Room? South { get; private set; }
@@ -35,13 +37,13 @@ public class Room
 			EAST => WEST,
 			WEST => EAST,
 			_ => throw new ArgumentException(
-					"Invalid direction.",
-					nameof(direction))
+											"Invalid direction.",
+											nameof(direction))
 		};
 	}
 
 	public Room(string name, string description)
-			: this(name, description, true)
+									: this(name, description, true)
 	{
 	}
 
@@ -75,14 +77,14 @@ public class Room
 			EAST => WEST,
 			WEST => EAST,
 			_ => throw new ArgumentException(
-					$"Use {NORTH}, {SOUTH}, {EAST}, or {WEST}.",
-					nameof(direction))
+											$"Use {NORTH}, {SOUTH}, {EAST}, or {WEST}.",
+											nameof(direction))
 		};
 
 		if (ReferenceEquals(this, neighbor))
 		{
 			throw new InvalidOperationException(
-					"A room cannot be its own neighbor.");
+											"A room cannot be its own neighbor.");
 		}
 
 		Room? there = GetNeighbor(direction);
@@ -91,7 +93,7 @@ public class Room
 		if (there is not null || back is not null)
 		{
 			throw new InvalidOperationException(
-					"Either this room direction or the neighbor reciprocal direction is already connected.");
+											"Either this room direction or the neighbor reciprocal direction is already connected.");
 		}
 
 		SetNeighbor(direction, neighbor);
@@ -120,16 +122,16 @@ public class Room
 
 			default:
 				throw new ArgumentException(
-						$"Use {NORTH}, {SOUTH}, {EAST}, or {WEST}.",
-						nameof(direction));
+												$"Use {NORTH}, {SOUTH}, {EAST}, or {WEST}.",
+												nameof(direction));
 		}
 	}
 
 	public Door? GetDoor(string direction)
 	{
 		return _doors.TryGetValue(direction, out Door? door)
-				? door
-				: null;
+										? door
+										: null;
 	}
 
 	public Door? FindDoor(string doorName)
@@ -137,9 +139,9 @@ public class Room
 		foreach (Door door in _doors.Values)
 		{
 			if (string.Equals(
-					door.Name,
-					doorName,
-					StringComparison.OrdinalIgnoreCase))
+											door.Name,
+											doorName,
+											StringComparison.OrdinalIgnoreCase))
 			{
 				return door;
 			}
@@ -159,24 +161,24 @@ public class Room
 			EAST => WEST,
 			WEST => EAST,
 			_ => throw new ArgumentException(
-					"Use a cardinal direction.",
-					nameof(direction))
+											"Use a cardinal direction.",
+											nameof(direction))
 		};
 
 		Room? neighbor = GetNeighbor(direction);
 
 		if (neighbor is null ||
-				!ReferenceEquals(neighbor.GetNeighbor(opposite), this))
+										!ReferenceEquals(neighbor.GetNeighbor(opposite), this))
 		{
 			throw new InvalidOperationException(
-					"Attach a door to an existing reciprocal passage.");
+											"Attach a door to an existing reciprocal passage.");
 		}
 
 		if (GetDoor(direction) is not null ||
-				neighbor.GetDoor(opposite) is not null)
+										neighbor.GetDoor(opposite) is not null)
 		{
 			throw new InvalidOperationException(
-					"This passage already has a door.");
+											"This passage already has a door.");
 		}
 
 		_doors.Add(direction, door);
@@ -190,7 +192,7 @@ public class Room
 		if (_items.Exists(current => ReferenceEquals(current, item)))
 		{
 			throw new InvalidOperationException(
-					"This room already contains the item.");
+											"This room already contains the item.");
 		}
 
 		_items.Add(item);
@@ -201,12 +203,12 @@ public class Room
 		ArgumentNullException.ThrowIfNull(item);
 
 		int itemIndex = _items.FindIndex(
-				current => ReferenceEquals(current, item));
+										current => ReferenceEquals(current, item));
 
 		if (itemIndex < 0)
 		{
 			throw new InvalidOperationException(
-					"This room does not contain the item.");
+											"This room does not contain the item.");
 		}
 
 		_items.RemoveAt(itemIndex);
@@ -215,10 +217,10 @@ public class Room
 	public Item? FindItem(string itemName)
 	{
 		return _items.Find(
-				item => string.Equals(
-						item.Name,
-						itemName,
-						StringComparison.OrdinalIgnoreCase));
+										item => string.Equals(
+																		item.Name,
+																		itemName,
+																		StringComparison.OrdinalIgnoreCase));
 	}
 
 	public void PlaceLever(Lever lever)
@@ -228,14 +230,14 @@ public class Room
 		if (string.IsNullOrWhiteSpace(lever.Name))
 		{
 			throw new ArgumentException(
-					"A Lever must have a name.",
-					nameof(lever));
+											"A Lever must have a name.",
+											nameof(lever));
 		}
 
 		if (FindLever(lever.Name) is not null)
 		{
 			throw new InvalidOperationException(
-					"This room already contains a Lever with that name.");
+											"This room already contains a Lever with that name.");
 		}
 
 		_levers.Add(lever);
@@ -246,11 +248,79 @@ public class Room
 		foreach (Lever lever in _levers)
 		{
 			if (string.Equals(
-					lever.Name,
-					name,
-					StringComparison.OrdinalIgnoreCase))
+															lever.Name,
+															name,
+															StringComparison.OrdinalIgnoreCase))
 			{
 				return lever;
+			}
+		}
+
+		return null;
+	}
+
+	public void PlaceGoblin(Goblin goblin)
+	{
+		ArgumentNullException.ThrowIfNull(goblin);
+
+		if (string.IsNullOrWhiteSpace(goblin.Name))
+		{
+			throw new ArgumentException(
+											"A Goblin must have a name.",
+											nameof(goblin));
+		}
+
+		if (FindGoblin(goblin.Name) is not null)
+		{
+			throw new InvalidOperationException(
+											"This room already contains a Goblin with that name.");
+		}
+
+		if (GetNeighbor(goblin.GuardedDirection) is null)
+		{
+			throw new InvalidOperationException(
+											"A Goblin must guard an existing passage.");
+		}
+
+		if (_goblins.Exists(current =>
+										ReferenceEquals(current, goblin)))
+		{
+			throw new InvalidOperationException(
+											"This room already contains this Goblin.");
+		}
+
+		if (FindGuard(goblin.GuardedDirection) is not null)
+		{
+			throw new InvalidOperationException(
+											"This passage is already guarded by another Goblin.");
+		}
+
+		_goblins.Add(goblin);
+	}
+
+	public Goblin? FindGoblin(string name)
+	{
+		foreach (Goblin goblin in _goblins)
+		{
+			if (string.Equals(
+											goblin.Name,
+											name,
+											StringComparison.OrdinalIgnoreCase))
+			{
+				return goblin;
+			}
+		}
+
+		return null;
+	}
+
+	public Goblin? FindGuard(string direction)
+	{
+		foreach (Goblin goblin in _goblins)
+		{
+			if (goblin.GuardedDirection == direction)
+			{
+				return goblin;
 			}
 		}
 

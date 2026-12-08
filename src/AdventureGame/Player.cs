@@ -1,5 +1,6 @@
 
 using System;
+using System.Collections.Generic;
 using static Program;
 
 namespace AdventureGame;
@@ -9,6 +10,11 @@ public class Player
 	public Room CurrentRoom { get; private set; }
 	public string? ReturnDirection { get; private set; }
 
+	public PlayerHealth Health { get; private set; } =
+									PlayerHealth.Healthy;
+
+	public bool IsDefeated => Health == PlayerHealth.Defeated;
+
 	private readonly List<Item> _inventory = new List<Item>();
 
 	public IReadOnlyList<Item> Inventory => _inventory.AsReadOnly();
@@ -16,7 +22,21 @@ public class Player
 	public Player(Room startingRoom)
 	{
 		CurrentRoom = startingRoom
-				?? throw new ArgumentNullException(nameof(startingRoom));
+										?? throw new ArgumentNullException(nameof(startingRoom));
+	}
+
+	public void Defeat()
+	{
+		Health = PlayerHealth.Defeated;
+	}
+
+	public PlayerHealth ReceiveGoblinAttack()
+	{
+		Health = Health == PlayerHealth.Healthy
+										? PlayerHealth.Wounded
+										: PlayerHealth.Defeated;
+
+		return Health;
 	}
 
 	public bool TryTake(string itemName, out string message)
@@ -39,10 +59,10 @@ public class Player
 	public bool TryDrop(string itemName, out string message)
 	{
 		int matchIndex = _inventory.FindIndex(item =>
-				string.Equals(
-						item.Name,
-						itemName,
-						StringComparison.OrdinalIgnoreCase));
+										string.Equals(
+																		item.Name,
+																		itemName,
+																		StringComparison.OrdinalIgnoreCase));
 
 		if (matchIndex < 0)
 		{
@@ -61,13 +81,23 @@ public class Player
 
 	public bool TryMove(string direction, out string message)
 	{
+		return TryMove(direction, out message, out _);
+	}
+
+	public bool TryMove(
+									string direction,
+									out string message,
+									out bool fatalEncounter)
+	{
+		fatalEncounter = false;
+
 		if (direction != NORTH &&
-				direction != SOUTH &&
-				direction != EAST &&
-				direction != WEST)
+										direction != SOUTH &&
+										direction != EAST &&
+										direction != WEST)
 		{
 			message =
-					$"Unknown direction {direction}. Choose {NORTH}, {SOUTH}, {EAST}, or {WEST}.";
+											$"Unknown direction {direction}. Choose {NORTH}, {SOUTH}, {EAST}, or {WEST}.";
 
 			return false;
 		}
@@ -77,7 +107,7 @@ public class Player
 		if (destination is null)
 		{
 			message =
-					$"There is no exit {direction} from {CurrentRoom.Name}.";
+											$"There is no exit {direction} from {CurrentRoom.Name}.";
 
 			return false;
 		}
@@ -90,6 +120,18 @@ public class Player
 			return false;
 		}
 
+		Goblin? guard = CurrentRoom.FindGuard(direction);
+
+		if (guard is not null &&
+										guard.TryBlockPassage(
+																		this,
+																		direction,
+																		out message,
+																		out fatalEncounter))
+		{
+			return false;
+		}
+
 		ReturnDirection = direction switch
 		{
 			NORTH => SOUTH,
@@ -97,7 +139,7 @@ public class Player
 			EAST => WEST,
 			WEST => EAST,
 			_ => throw new InvalidOperationException(
-					"Unsupported movement direction.")
+											"Unsupported movement direction.")
 		};
 
 		CurrentRoom = destination;
