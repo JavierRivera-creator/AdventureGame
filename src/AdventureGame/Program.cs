@@ -23,29 +23,29 @@ public class Program
 	public static void Main()
 	{
 		Room entrance = new Room(
-										"Entrance",
-										"A dry stone chamber with daylight spilling through the doorway.");
+						"Entrance",
+						"A dry stone chamber with daylight spilling through the doorway.");
 
 		Room gallery = new Room(
-										"Gallery",
-										"A long gallery lined with faded banners.");
+						"Gallery",
+						"A long gallery lined with faded banners.");
 
 		Room archive = new Room(
-										"Archive",
-										"An archive whose shelves hold dust-covered chronicles.",
-										false);
+						"Archive",
+						"An archive whose shelves hold dust-covered chronicles.",
+						false);
 
 		Room storage = new Room(
-										"Storage",
-										"A small storeroom with stacked wooden crates.");
+						"Storage",
+						"A small storeroom with stacked wooden crates.");
 
 		Room workshop = new Room(
-										"Workshop",
-										"A quiet workshop lined with tools and benches.");
+						"Workshop",
+						"A quiet workshop lined with tools and benches.");
 
 		Room innerHall = new Room(
-										"Inner Hall",
-										"A narrow hall beyond the workshop.");
+						"Inner Hall",
+						"A narrow hall beyond the workshop.");
 
 		entrance.Connect(EAST, gallery);
 		gallery.Connect(NORTH, archive);
@@ -53,24 +53,32 @@ public class Program
 		workshop.Connect(EAST, innerHall);
 
 		Item oldCoin = new Item(
-										"Old Coin",
-										"A tarnished coin stamped with a forgotten crest.");
+						"Old Coin",
+						"A tarnished coin stamped with a forgotten crest.");
 
 		Item copperRing = new Item(
-										"Copper Ring",
-										"A small ring with a dull copper finish.");
+						"Copper Ring",
+						"A small ring with a dull copper finish.");
 
 		Item brassToken = new Item(
-										"Brass Token",
-										"A square brass token etched with a small tower.");
+						"Brass Token",
+						"A square brass token etched with a small tower.");
 
 		Lamp lamp = new Lamp(
-										"Lamp",
-										"An old lamp with a sturdy metal handle.");
+						"Lamp",
+						"An old lamp with a sturdy metal handle.");
 
 		Item ironKey = new Item(
-										"Iron Key",
-										"A cold iron key with a square bow.");
+						"Iron Key",
+						"A cold iron key with a square bow.");
+
+		Potion potion = new Potion(
+						"Potion",
+						"A healing potion that restores the player's health.");
+
+		Weapon weapon = new Weapon(
+						"Weapon",
+						"A sturdy weapon capable of defeating a Goblin.");
 
 		Door ironDoor = new Door("Iron Door", ironKey);
 
@@ -81,13 +89,16 @@ public class Program
 		archive.PlaceItem(brassToken);
 		archive.PlaceItem(ironKey);
 
+		storage.PlaceItem(weapon);
+		workshop.PlaceItem(potion);
+
 		gallery.AttachDoor(EAST, ironDoor);
 
 		Lever lever = new Lever(
-										"Lever",
-										storage,
-										workshop,
-										NORTH);
+						"Lever",
+						storage,
+						workshop,
+						NORTH);
 
 		storage.PlaceLever(lever);
 
@@ -108,12 +119,13 @@ public class Program
 												new InteractCommand()
 		};
 
-		Console.WriteLine("Adventure Game — Goblins");
+		Console.WriteLine("Adventure Game — Specialized Item Use");
 
 		Console.WriteLine(
-										$"Commands: {GO} <direction>, {LOOK}, {TAKE} <item name>, " +
-										$"{DROP} <item name>, {USE} <item name>, {OPEN} <object name>, " +
-										$"{INTERACT} <object name>, {INVENTORY}, {QUIT}.");
+						$"Commands: {GO} <direction>, {LOOK}, {TAKE} <item name>, " +
+						$"{DROP} <item name>, {USE} <object> [ON <target>], " +
+						$"{OPEN} <object name>, {INTERACT} <object name>, " +
+						$"{INVENTORY}, {QUIT}.");
 
 		ShowRoom(player);
 
@@ -126,22 +138,23 @@ public class Program
 			if (normalized.Length == 0)
 			{
 				Console.WriteLine(
-												$"Enter {GO} <direction>, {LOOK}, {TAKE} <item name>, " +
-												$"{DROP} <item name>, {USE} <item name>, {OPEN} <object name>, " +
-												$"{INTERACT} <object name>, {INVENTORY}, or {QUIT}.");
+								$"Enter {GO} <direction>, {LOOK}, {TAKE} <item name>, " +
+								$"{DROP} <item name>, {USE} <object> [ON <target>], " +
+								$"{OPEN} <object name>, {INTERACT} <object name>, " +
+								$"{INVENTORY}, or {QUIT}.");
 
 				continue;
 			}
 
 			string[] words = normalized.Split(
-											(char[]?)null,
-											StringSplitOptions.RemoveEmptyEntries);
+							(char[]?)null,
+							StringSplitOptions.RemoveEmptyEntries);
 
 			string verb = words[0];
 
 			string target = words.Length > 1
-											? string.Join(" ", words, 1, words.Length - 1)
-											: "";
+							? string.Join(" ", words, 1, words.Length - 1)
+							: "";
 
 			if (verb == QUIT)
 			{
@@ -160,10 +173,11 @@ public class Program
 			if (selected is null)
 			{
 				Console.WriteLine(
-												$"Unknown command. Use {GO} <direction>, {LOOK}, " +
-												$"{TAKE} <item name>, {DROP} <item name>, " +
-												$"{USE} <item name>, {OPEN} <object name>, " +
-												$"{INTERACT} <object name>, {INVENTORY}, or {QUIT}.");
+								$"Unknown command. Use {GO} <direction>, {LOOK}, " +
+								$"{TAKE} <item name>, {DROP} <item name>, " +
+								$"{USE} <object> [ON <target>], " +
+								$"{OPEN} <object name>, {INTERACT} <object name>, " +
+								$"{INVENTORY}, or {QUIT}.");
 
 				continue;
 			}
@@ -175,26 +189,29 @@ public class Program
 			}
 
 			bool safeRetreat =
-											verb == GO &&
-											target == player.ReturnDirection;
+							verb == GO &&
+							target == player.ReturnDirection;
 
 			bool safeLampReactivation =
-											verb == USE &&
-											target == "LAMP" &&
-											player.Inventory
-																			.OfType<Lamp>()
-																			.Any(currentLamp => !currentLamp.IsOn);
+							verb == USE &&
+							UseCommand.TryParseArguments(
+											target,
+											out string itemName,
+											out string? targetName) &&
+							targetName is null &&
+							player.FindItem(itemName) is Lamp p_lamp &&
+							!p_lamp.IsOn;
 
 			bool interrupted = false;
 
 			if (!HasLight(player) &&
-											!safeRetreat &&
-											!safeLampReactivation)
+							!safeRetreat &&
+							!safeLampReactivation)
 			{
 				Console.WriteLine(selected.DescribeInterruptedAttempt());
 
 				Console.WriteLine(
-												"A Grue devours you. You have been defeated.");
+								"A Grue devours you. You have been defeated.");
 
 				player.Defeat();
 				interrupted = true;
@@ -213,8 +230,8 @@ public class Program
 	}
 
 	private static ICommand? FindCommand(
-									string verb,
-									IReadOnlyList<ICommand> commands)
+					string verb,
+					IReadOnlyList<ICommand> commands)
 	{
 		foreach (ICommand candidate in commands)
 		{
@@ -240,7 +257,7 @@ public class Program
 		foreach (Item item in player.Inventory)
 		{
 			Console.WriteLine(
-											$"  - {item.Name}: {item.Description}");
+							$"  - {item.Name}: {item.Description}");
 		}
 	}
 
@@ -257,12 +274,12 @@ public class Program
 		}
 
 		bool roomHasActiveLamp = player.CurrentRoom.Items
-										.OfType<Lamp>()
-										.Any(lamp => lamp.IsOn);
+						.OfType<Lamp>()
+						.Any(lamp => lamp.IsOn);
 
 		bool inventoryHasActiveLamp = player.Inventory
-										.OfType<Lamp>()
-										.Any(lamp => lamp.IsOn);
+						.OfType<Lamp>()
+						.Any(lamp => lamp.IsOn);
 
 		return roomHasActiveLamp || inventoryHasActiveLamp;
 	}
@@ -272,7 +289,7 @@ public class Program
 		if (!HasLight(player))
 		{
 			Console.WriteLine(
-											"It is dark. You cannot see the room or its contents.");
+							"It is dark. You cannot see the room or its contents.");
 
 			return;
 		}
@@ -292,8 +309,8 @@ public class Program
 		else
 		{
 			string itemList = string.Join(
-											", ",
-											room.Items.Select(item => item.Name));
+							", ",
+							room.Items.Select(item => item.Name));
 
 			Console.WriteLine($"  Items: {itemList}");
 		}
@@ -305,42 +322,42 @@ public class Program
 			if (door is not null)
 			{
 				string state = door.IsOpen
-												? "open"
-												: door.IsLocked
-																				? "locked"
-																				: "closed";
+								? "open"
+								: door.IsLocked
+												? "locked"
+												: "closed";
 
 				Console.WriteLine(
-												$"  {direction} door: {door.Name} ({state})");
+								$"  {direction} door: {door.Name} ({state})");
 			}
 		}
 
 		foreach (Lever currentLever in room.Levers)
 		{
 			string state = currentLever.IsActivated
-											? "activated"
-											: "inactive";
+							? "activated"
+							: "inactive";
 
 			Console.WriteLine(
-											$"  Mechanism: {currentLever.Name} ({state})");
+							$"  Mechanism: {currentLever.Name} ({state})");
 		}
 
 		foreach (Goblin currentGoblin in room.Goblins)
 		{
 			Console.WriteLine(
-											$"  Creature: {currentGoblin.Name}");
+							$"  Creature: {currentGoblin.Name}");
 		}
 	}
 
 	public static void PreviewExit(Room fromRoom, string direction)
 	{
 		if (direction != NORTH &&
-										direction != SOUTH &&
-										direction != EAST &&
-										direction != WEST)
+						direction != SOUTH &&
+						direction != EAST &&
+						direction != WEST)
 		{
 			Console.WriteLine(
-											$"Unknown direction. Choose {NORTH}, {SOUTH}, {EAST}, or {WEST}.");
+							$"Unknown direction. Choose {NORTH}, {SOUTH}, {EAST}, or {WEST}.");
 
 			return;
 		}
@@ -348,7 +365,7 @@ public class Program
 		if (!fromRoom.IsLit)
 		{
 			Console.WriteLine(
-											"It is dark. You cannot inspect the passage.");
+							"It is dark. You cannot inspect the passage.");
 
 			return;
 		}
@@ -358,7 +375,7 @@ public class Program
 		if (neighbor is null)
 		{
 			Console.WriteLine(
-											$"There is no connected room {direction} of {fromRoom.Name}.");
+							$"There is no connected room {direction} of {fromRoom.Name}.");
 
 			return;
 		}
@@ -368,7 +385,7 @@ public class Program
 		if (door is not null && !door.IsOpen)
 		{
 			Console.WriteLine(
-											$"The {door.Name} blocks the passage {direction} from {fromRoom.Name}.");
+							$"The {door.Name} blocks the passage {direction} from {fromRoom.Name}.");
 
 			return;
 		}
@@ -376,13 +393,13 @@ public class Program
 		if (!neighbor.IsLit)
 		{
 			Console.WriteLine(
-											$"The passage {direction} leads into darkness.");
+							$"The passage {direction} leads into darkness.");
 
 			return;
 		}
 
 		Console.WriteLine(
-										$"Connected room {direction} of {fromRoom.Name}: {neighbor.Name}");
+						$"Connected room {direction} of {fromRoom.Name}: {neighbor.Name}");
 
 		Console.WriteLine($"Description: {neighbor.Description}");
 	}

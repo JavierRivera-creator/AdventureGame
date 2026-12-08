@@ -1,3 +1,4 @@
+
 namespace AdventureGame;
 
 public class Lamp : Item
@@ -6,17 +7,40 @@ public class Lamp : Item
 
 	public Lamp(string name, string description) : base(name, description)
 	{
-
 	}
 
-	public string Toggle(Room room)
+	public string Toggle(Player player)
 	{
+		ArgumentNullException.ThrowIfNull(player);
+
 		IsOn = !IsOn;
 
-		if (IsOn) { return "The Lamp is now on."; }
+		if (IsOn)
+		{
+			return "The Lamp is now on.";
+		}
 
-		return room.IsLit
-			? "The Lamp is now off."
-			: "The Lamp is now off." + System.Environment.NewLine + "The room falls dark.";
+		return player.CurrentRoom.IsLit
+						? "The Lamp is now off."
+						: "The Lamp is now off." +
+							System.Environment.NewLine +
+							"The room falls dark.";
+	}
+
+	public override bool TryUse(
+					Player player,
+					string? target,
+					out string message)
+	{
+		ArgumentNullException.ThrowIfNull(player);
+
+		if (!string.IsNullOrWhiteSpace(target))
+		{
+			message = "The Lamp does not require a target.";
+			return false;
+		}
+
+		message = Toggle(player);
+		return true;
 	}
 }
